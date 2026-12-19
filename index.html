@@ -75,7 +75,7 @@ hr{border:0;border-top:1px solid #475569;margin:20px 0}
 </div>
 
 <div class="summary">
-<div class="metric"><small>MONTHLY ORDERS</small><strong id="monthOrders">0</strong></div>
+<div class="metric"><small>MONTHLY ORDERS</small><strong id="monthOrders">0</strong><div id="monthOrderBreakdown" class="muted" style="margin-top:9px;line-height:1.8">Pending: 0<br>Confirmed: 0<br>Cancelled: 0</div></div>
 <div class="metric"><small>MONTHLY SALES</small><strong id="monthSales">₹0.00</strong></div>
 <div class="metric"><small>MONTHLY PROFIT</small><strong id="monthProfit">₹0.00</strong></div>
 </div>
@@ -167,16 +167,20 @@ async function loadOrders(){
 function renderOrders(){
  const month=selectedMonth();
  const rows=allOrders.filter(o=>!month||monthKey(o.created_at)===month);
- const sales=rows.reduce((s,o)=>s+Number(o.total_amount||0),0);
- const known=rows.map(o=>orderProfit(o.id));
+ const pendingCount=rows.filter(o=>o.status==="pending").length;
+ const confirmedCount=rows.filter(o=>o.status==="confirmed").length;
+ const cancelledCount=rows.filter(o=>o.status==="cancelled").length;
+ const activeRows=rows.filter(o=>o.status!=="cancelled");
+ const sales=activeRows.reduce((s,o)=>s+Number(o.total_amount||0),0);
+ const known=activeRows.map(o=>orderProfit(o.id));
  const complete=known.filter(v=>v!==null);
  const profit=complete.reduce((s,v)=>s+v,0);
  document.getElementById("monthOrders").textContent=rows.length;
+ document.getElementById("monthOrderBreakdown").innerHTML=`Pending: ${pendingCount}<br>Confirmed: ${confirmedCount}<br>Cancelled: ${cancelledCount}`;
  document.getElementById("monthSales").textContent="₹"+money(sales);
  document.getElementById("monthProfit").textContent=complete.length?"₹"+money(profit):"Unavailable";
- document.getElementById("profitNote").textContent=rows.length&&complete.length!==rows.length
-  ?(rows.length-complete.length)+" older order(s) have no saved purchase-price snapshot; monthly profit excludes those orders."
-  :"Profit is calculated from purchase prices saved when each order was placed.";
+ const missing=activeRows.length-complete.length;
+ document.getElementById("profitNote").textContent=(cancelledCount?cancelledCount+" cancelled order(s) excluded from monthly sales and profit. ":"")+(missing>0?missing+" older order(s) have no saved purchase-price snapshot; monthly profit excludes those orders.":"Profit is calculated from purchase prices saved when each non-cancelled order was placed.");
  const box=document.getElementById("orders");box.innerHTML="";
  if(!rows.length){box.textContent="No orders found for this month.";return}
  rows.forEach(o=>{
@@ -249,13 +253,15 @@ async function deleteOrder(id){
  }catch(e){msg("Delete failed: "+e.message)}
 }
 function reportHtml(rows,month,title){
- const sales=rows.reduce((s,o)=>s+Number(o.total_amount||0),0);
- const profits=rows.map(o=>orderProfit(o.id));
+ const activeRows=rows.filter(o=>o.status!=="cancelled");
+ const sales=activeRows.reduce((s,o)=>s+Number(o.total_amount||0),0);
+ const profits=activeRows.map(o=>orderProfit(o.id));
  const valid=profits.filter(x=>x!==null);
  const profit=valid.reduce((s,x)=>s+x,0);
+ const cancelledCount=rows.length-activeRows.length;
  return `<h2>KATYAL ENTERPRISES SSTOCK</h2><h3>${safe(title)}</h3>
  <p><b>Month:</b> ${safe(month||"All months")} &nbsp; <b>Printed:</b> ${safe(dateText(new Date().toISOString()))}</p>
- <p><b>Orders:</b> ${rows.length} &nbsp; <b>Total Sales:</b> ₹${money(sales)} &nbsp; <b>Total Profit:</b> ${valid.length?"₹"+money(profit):"Unavailable"}</p>
+ <p><b>Orders:</b> ${rows.length} &nbsp; <b>Pending:</b> ${rows.filter(o=>o.status==="pending").length} &nbsp; <b>Confirmed:</b> ${rows.filter(o=>o.status==="confirmed").length} &nbsp; <b>Cancelled:</b> ${cancelledCount}</p><p><b>Total Sales (excluding cancelled):</b> ₹${money(sales)} &nbsp; <b>Total Profit (excluding cancelled):</b> ${valid.length?"₹"+money(profit):"Unavailable"}</p>
  ${rows.map(o=>`<section style="page-break-inside:avoid;border-top:2px solid #444;padding-top:8px;margin-top:12px">
  <h3>${safe(o.order_number)} — ${safe(String(o.status||"").toUpperCase())}</h3>
  <p><b>Date:</b> ${safe(dateText(o.created_at))}<br><b>Customer:</b> ${safe(o.customer_name)}<br><b>Mobile:</b> ${safe(o.whatsapp_number)}<br><b>Address:</b> ${safe(o.delivery_address||"")}</p>

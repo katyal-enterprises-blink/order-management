@@ -32,9 +32,13 @@ button:disabled{opacity:.55;cursor:wait}
 .actions button{flex:1;min-width:130px}
 .panel{background:#0f172a;border-radius:10px;padding:16px;margin-top:16px;overflow-wrap:anywhere}
 .item{display:grid;grid-template-columns:100px 1fr;gap:12px;padding:12px 0;border-bottom:1px solid #334155}
-.item img{width:100px;height:100px;object-fit:contain;background:#fff;border-radius:8px}
+.item img{width:100px;height:100px;object-fit:contain;background:#fff;border-radius:8px;cursor:zoom-in}
 .gallery{display:flex;gap:8px;overflow-x:auto;margin-top:8px}
-.gallery img{width:68px;height:68px;object-fit:contain;background:white;border-radius:6px}
+.gallery img{width:68px;height:68px;object-fit:contain;background:white;border-radius:6px;cursor:zoom-in}
+#photoViewer{display:none;position:fixed;inset:0;z-index:9999;background:rgba(0,0,0,.92);align-items:center;justify-content:center;padding:55px 16px 20px}
+#photoViewer.open{display:flex}
+#photoViewer img{max-width:100%;max-height:100%;object-fit:contain;background:#fff;border-radius:8px}
+#photoViewerClose{position:absolute;top:12px;right:16px;width:auto;padding:8px 16px;font-size:22px;background:#dc2626}
 .profit{color:#4ade80;font-size:20px;font-weight:bold}
 .muted{color:#cbd5e1}
 hr{border:0;border-top:1px solid #475569;margin:20px 0}
@@ -200,6 +204,18 @@ function renderOrders(){
   box.appendChild(d);
  });
 }
+function openPhotoViewer(url){
+ const viewer=document.getElementById("photoViewer");
+ document.getElementById("photoViewerImage").src=url;
+ viewer.classList.add("open");
+}
+function closePhotoViewer(){
+ const viewer=document.getElementById("photoViewer");
+ viewer.classList.remove("open");
+ document.getElementById("photoViewerImage").src="";
+}
+document.addEventListener("keydown",e=>{if(e.key==="Escape")closePhotoViewer()});
+
 async function viewOrder(id){
  const o=allOrders.find(x=>String(x.id)===String(id));if(!o)return;
  const items=orderItems(id);const p=orderProfit(id);
@@ -207,9 +223,9 @@ async function viewOrder(id){
   const selected=Array.isArray(i.selected_image_urls)?i.selected_image_urls.filter(Boolean):[];
   const pics=selected.length?selected:imageList(i.product_id);
   const first=pics[0]||"";
-  const gallery=pics.length>1?`<div class="gallery">${pics.map(u=>`<img src="${safe(u)}" alt="${safe(i.product_name)} selected photo">`).join("")}</div>`:"";
+  const gallery=pics.length>1?`<div class="gallery">${pics.map(u=>`<img src="${safe(u)}" alt="${safe(i.product_name)} selected photo" onclick="openPhotoViewer(this.src)">`).join("")}</div>`:"";
   const photoLabel=selected.length?"Customer Selected Photos":"Product Gallery (selection not recorded)";
-  return `<div class="item">${first?`<img src="${safe(first)}" alt="${safe(i.product_name)}">`:`<div class="badge">No photo</div>`}
+  return `<div class="item">${first?`<img src="${safe(first)}" alt="${safe(i.product_name)}" onclick="openPhotoViewer(this.src)">`:`<div class="badge">No photo</div>`}
    <div><b>${safe(i.product_name)}</b><p>Quantity: ${Number(i.quantity)}</p><p>Unit selling price: ₹${money(i.unit_price)}</p><p>Line total: ₹${money(i.line_total)}</p><p><b>${photoLabel}</b></p>${gallery}</div></div>`;
  }).join("");
  document.getElementById("details").innerHTML=`<div class="panel">

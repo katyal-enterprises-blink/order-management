@@ -155,7 +155,7 @@ async function loadOrders(){
   await verifyAdmin();
   const [o,i,p]=await Promise.all([
    db.from("orders").select("id,order_number,customer_name,whatsapp_number,delivery_address,total_amount,status,created_at").order("created_at",{ascending:false}),
-   db.from("order_items").select("id,order_id,product_id,product_name,quantity,unit_price,line_total,purchase_price_snapshot"),
+   db.from("order_items").select("id,order_id,product_id,product_name,quantity,unit_price,line_total,purchase_price_snapshot,selected_image_urls"),
    db.from("products").select("id,image_url,image_urls")
   ]);
   if(o.error)throw o.error;if(i.error)throw i.error;
@@ -204,11 +204,13 @@ async function viewOrder(id){
  const o=allOrders.find(x=>String(x.id)===String(id));if(!o)return;
  const items=orderItems(id);const p=orderProfit(id);
  const lines=items.map(i=>{
-  const pics=imageList(i.product_id);
+  const selected=Array.isArray(i.selected_image_urls)?i.selected_image_urls.filter(Boolean):[];
+  const pics=selected.length?selected:imageList(i.product_id);
   const first=pics[0]||"";
-  const gallery=pics.length>1?`<div class="gallery">${pics.map(u=>`<img src="${safe(u)}" alt="Product photo">`).join("")}</div>`:"";
+  const gallery=pics.length>1?`<div class="gallery">${pics.map(u=>`<img src="${safe(u)}" alt="${safe(i.product_name)} selected photo">`).join("")}</div>`:"";
+  const photoLabel=selected.length?"Customer Selected Photos":"Product Gallery (selection not recorded)";
   return `<div class="item">${first?`<img src="${safe(first)}" alt="${safe(i.product_name)}">`:`<div class="badge">No photo</div>`}
-   <div><b>${safe(i.product_name)}</b><p>Quantity: ${Number(i.quantity)}</p><p>Unit selling price: ₹${money(i.unit_price)}</p><p>Line total: ₹${money(i.line_total)}</p>${gallery}</div></div>`;
+   <div><b>${safe(i.product_name)}</b><p>Quantity: ${Number(i.quantity)}</p><p>Unit selling price: ₹${money(i.unit_price)}</p><p>Line total: ₹${money(i.line_total)}</p><p><b>${photoLabel}</b></p>${gallery}</div></div>`;
  }).join("");
  document.getElementById("details").innerHTML=`<div class="panel">
   <h2>Order Details</h2>

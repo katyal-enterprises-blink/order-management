@@ -95,6 +95,11 @@ hr{border:0;border-top:1px solid #475569;margin:20px 0}
 <div id="message">Connecting to database...</div>
 </div>
 
+<div id="photoViewer" onclick="if(event.target===this)closePhotoViewer()">
+  <button id="photoViewerClose" type="button" onclick="closePhotoViewer()">×</button>
+  <img id="photoViewerImage" src="" alt="Selected product photo">
+</div>
+
 <script>
 const SUPABASE_URL="https://kibmtzsycgcshyxwvazx.supabase.co";
 const SUPABASE_KEY="sb_publishable_kTX7g1awChSj717NKvaqAA_6Tjn2kkc";

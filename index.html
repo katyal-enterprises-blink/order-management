@@ -32,18 +32,17 @@ button:disabled{opacity:.55;cursor:wait}
 .actions button{flex:1;min-width:130px}
 .panel{background:#0f172a;border-radius:10px;padding:16px;margin-top:16px;overflow-wrap:anywhere}
 .item{display:grid;grid-template-columns:100px 1fr;gap:12px;padding:12px 0;border-bottom:1px solid #334155}
-.item img{width:100px;height:100px;object-fit:contain;background:#fff;border-radius:8px;cursor:zoom-in}
+.item img{width:100px;height:100px;object-fit:contain;background:#fff;border-radius:8px}
 .gallery{display:flex;gap:8px;overflow-x:auto;margin-top:8px}
-.gallery img{width:68px;height:68px;object-fit:contain;background:white;border-radius:6px;cursor:zoom-in}
-#photoViewer{display:none;position:fixed;inset:0;z-index:9999;background:rgba(0,0,0,.92);align-items:center;justify-content:center;padding:55px 16px 20px}
-#photoViewer.open{display:flex}
-#photoViewer img{max-width:100%;max-height:100%;object-fit:contain;background:#fff;border-radius:8px}
-#photoViewerClose{position:absolute;top:12px;right:16px;width:auto;padding:8px 16px;font-size:22px;background:#dc2626}
+.gallery img{width:68px;height:68px;object-fit:contain;background:white;border-radius:6px}
 .profit{color:#4ade80;font-size:20px;font-weight:bold}
 .muted{color:#cbd5e1}
 hr{border:0;border-top:1px solid #475569;margin:20px 0}
 #reportPrint{background:#fff;color:#111;padding:18px;border-radius:8px}
-#reportPrint h2,#reportPrint h3{color:#111}
+#reportPrint h1{color:#222;text-align:left;font-size:30px;margin:18px 0}
+#reportPrint h2,#reportPrint h3{color:#222}
+#reportPrint.invoice-print h2{font-size:24px}
+#reportPrint.invoice-print h3{font-size:18px}
 #reportPrint table{width:100%;border-collapse:collapse;margin:10px 0}
 #reportPrint th,#reportPrint td{border:1px solid #bbb;padding:7px;text-align:left;vertical-align:top}
 .print-only{display:none}
@@ -93,11 +92,6 @@ hr{border:0;border-top:1px solid #475569;margin:20px 0}
 <div id="reportPrint" class="hidden"></div>
 </div>
 <div id="message">Connecting to database...</div>
-</div>
-
-<div id="photoViewer" onclick="if(event.target===this)closePhotoViewer()">
-  <button id="photoViewerClose" type="button" onclick="closePhotoViewer()">×</button>
-  <img id="photoViewerImage" src="" alt="Selected product photo">
 </div>
 
 <script>
@@ -164,7 +158,7 @@ async function loadOrders(){
   await verifyAdmin();
   const [o,i,p]=await Promise.all([
    db.from("orders").select("id,order_number,customer_name,whatsapp_number,delivery_address,total_amount,status,created_at").order("created_at",{ascending:false}),
-   db.from("order_items").select("id,order_id,product_id,product_name,quantity,unit_price,line_total,purchase_price_snapshot,selected_image_urls"),
+   db.from("order_items").select("id,order_id,product_id,product_name,quantity,unit_price,line_total,purchase_price_snapshot"),
    db.from("products").select("id,image_url,image_urls")
   ]);
   if(o.error)throw o.error;if(i.error)throw i.error;
@@ -209,29 +203,15 @@ function renderOrders(){
   box.appendChild(d);
  });
 }
-function openPhotoViewer(url){
- const viewer=document.getElementById("photoViewer");
- document.getElementById("photoViewerImage").src=url;
- viewer.classList.add("open");
-}
-function closePhotoViewer(){
- const viewer=document.getElementById("photoViewer");
- viewer.classList.remove("open");
- document.getElementById("photoViewerImage").src="";
-}
-document.addEventListener("keydown",e=>{if(e.key==="Escape")closePhotoViewer()});
-
 async function viewOrder(id){
  const o=allOrders.find(x=>String(x.id)===String(id));if(!o)return;
  const items=orderItems(id);const p=orderProfit(id);
  const lines=items.map(i=>{
-  const selected=Array.isArray(i.selected_image_urls)?i.selected_image_urls.filter(Boolean):[];
-  const pics=selected.length?selected:imageList(i.product_id);
+  const pics=imageList(i.product_id);
   const first=pics[0]||"";
-  const gallery=pics.length>1?`<div class="gallery">${pics.map(u=>`<img src="${safe(u)}" alt="${safe(i.product_name)} selected photo" onclick="openPhotoViewer(this.src)">`).join("")}</div>`:"";
-  const photoLabel=selected.length?"Customer Selected Photos":"Product Gallery (selection not recorded)";
-  return `<div class="item">${first?`<img src="${safe(first)}" alt="${safe(i.product_name)}" onclick="openPhotoViewer(this.src)">`:`<div class="badge">No photo</div>`}
-   <div><b>${safe(i.product_name)}</b><p>Quantity: ${Number(i.quantity)}</p><p>Unit selling price: ₹${money(i.unit_price)}</p><p>Line total: ₹${money(i.line_total)}</p><p><b>${photoLabel}</b></p>${gallery}</div></div>`;
+  const gallery=pics.length>1?`<div class="gallery">${pics.map(u=>`<img src="${safe(u)}" alt="Product photo">`).join("")}</div>`:"";
+  return `<div class="item">${first?`<img src="${safe(first)}" alt="${safe(i.product_name)}">`:`<div class="badge">No photo</div>`}
+   <div><b>${safe(i.product_name)}</b><p>Quantity: ${Number(i.quantity)}</p><p>Unit selling price: ₹${money(i.unit_price)}</p><p>Line total: ₹${money(i.line_total)}</p>${gallery}</div></div>`;
  }).join("");
  document.getElementById("details").innerHTML=`<div class="panel">
   <h2>Order Details</h2>
@@ -301,12 +281,34 @@ function printMonthlyReport(){
  window.print();
  setTimeout(()=>report.classList.add("hidden"),500);
 }
+function orderInvoiceHtml(o){
+ const rows=orderItems(o.id).map(i=>`<tr>
+  <td>${safe(i.product_name)}</td>
+  <td>${Number(i.quantity)}</td>
+  <td>₹${money(i.unit_price)}</td>
+  <td>₹${money(i.line_total)}</td>
+ </tr>`).join("");
+ return `<h1>KATYAL ENTERPRISES</h1>
+  <h2>ORDER INVOICE</h2>
+  <p><b>Order Number:</b> ${safe(o.order_number)}</p>
+  <p><b>Date:</b> ${safe(dateText(o.created_at))}</p>
+  <hr>
+  <h3>Customer Details</h3>
+  <p><b>Name:</b> ${safe(o.customer_name)}</p>
+  <p><b>Mobile:</b> ${safe(o.whatsapp_number)}</p>
+  <p><b>Address:</b> ${safe(o.delivery_address||"")}</p>
+  <table><thead><tr><th>Product</th><th>Qty</th><th>Price</th><th>Total</th></tr></thead>
+  <tbody>${rows}</tbody></table>
+  <h2>Grand Total: ₹${money(o.total_amount)}</h2>`;
+}
 function printSingleOrder(id){
  const o=allOrders.find(x=>String(x.id)===String(id));if(!o)return;
  const report=document.getElementById("reportPrint");
- report.innerHTML=reportHtml([o],monthKey(o.created_at),"ORDER DETAILS");
- report.classList.remove("hidden");window.print();
- setTimeout(()=>report.classList.add("hidden"),500);
+ report.classList.add("invoice-print");
+ report.innerHTML=orderInvoiceHtml(o);
+ report.classList.remove("hidden");
+ window.print();
+ setTimeout(()=>{report.classList.add("hidden");report.classList.remove("invoice-print")},500);
 }
 async function initialize(){
  try{

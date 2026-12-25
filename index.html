@@ -45,6 +45,7 @@ hr{border:0;border-top:1px solid #475569;margin:20px 0}
 #reportPrint.invoice-print .inv-head{background:#073b78;color:#fff;text-align:center;padding:17px 10px;border-radius:14px}
 #reportPrint.invoice-print .inv-head h1{color:#fff;text-align:center;font-size:27px;margin:0 0 5px}
 #reportPrint.invoice-print .tagline{color:#fff;font-style:italic;margin:0}
+#reportPrint.invoice-print .inv-business-details{color:#fff;font-size:13px;line-height:1.5;margin:7px 0 0;overflow-wrap:anywhere}
 #reportPrint.invoice-print .inv-title{text-align:center;background:#073b78;color:#fff;border-radius:12px;padding:9px;margin:14px auto;font-size:23px;font-weight:bold}
 #reportPrint.invoice-print .inv-meta{line-height:1.8;margin:10px 4px}
 #reportPrint.invoice-print .inv-rule{border:0;border-top:2px solid #073b78;margin:14px 0}
@@ -337,6 +338,7 @@ function orderInvoiceHtml(o){
  return `<div class="inv-head">
    <h1>KATYAL ENTERPRISES</h1>
    <p class="tagline">Quality Products • Better Service • Always With You</p>
+   <div class="inv-business-details"><b>Contact:</b> +91 9653308181<br><b>Address:</b> #1547, B-II, Sant Dass Street, Clock Tower, Ludhiana-141002</div>
   </div>
   <div class="inv-title">ORDER INVOICE</div>
   <div class="inv-meta"><b>Order Number:</b> ${safe(o.order_number)}<br><b>Date:</b> ${safe(dateText(o.created_at))}</div>
